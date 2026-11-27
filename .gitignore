@@ -1,28 +1,45 @@
 # Python
 .venv/
+venv/
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
 
-# macOS
+# Notebooks
+.ipynb_checkpoints/
+
+# Editors and macOS
 .DS_Store
+.idea/
+.vscode/
 
-# Raw API cache (re-creatable by re-running the pull; can get large)
+# Raw API cache (~750 MB; re-created by pull_data.py)
 data/raw/
 
-# Pipeline CSVs (~83 MB; re-created by pull_data.py and build_dataset.py, see README)
+# Flattened pipeline CSVs (~88 MB; re-created by pull_data.py and build_dataset.py).
+# Kept: the per-market snapshots (~5 MB total), which every chart and table is built from,
+# and the NBA candles (~12 MB), which the stress test reads quote times from.
 data/*.csv
+!data/*_snapshots.csv
+!data/KXNBAGAME_candles.csv
 
 # Temporary file written during PDF export
 memo_*.html
 
-# Other caches
-.pytest_cache/
-.ipynb_checkpoints/
-
 # Secrets (this project uses only Kalshi's public API and needs none; this is a safeguard)
 .env
 .env.*
+.envrc
 *.pem
 *.key
+*.p12
+*.pfx
+id_rsa*
 secrets.*
 credentials.*
+*credentials*.json
+*api_key*
+*apikey*

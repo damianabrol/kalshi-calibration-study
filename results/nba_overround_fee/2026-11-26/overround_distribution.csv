@@ -1,0 +1,4 @@
+overround_from,n_games,mean_cents,sd_cents,min_cents,p01_cents,p05_cents,p10_cents,p25_cents,p50_cents,p75_cents,p90_cents,p95_cents,p99_cents,max_cents,share_below_0,share_0,share_above_0
+last trades (as in the study),1498,1.7804,2.6270,-16.0000,-2.0000,0.0000,0.0000,1.0000,2.0000,2.0000,3.0000,4.0000,7.0000,63.0000,0.0394,0.1115,0.8491
+asks (cost to buy both YES sides),1498,2.2764,3.6735,-2.0000,0.0000,1.0000,1.0000,1.0000,2.0000,3.0000,3.0000,4.0000,13.0600,70.0000,0.0033,0.0334,0.9633
+bid/ask midpoints,1498,0.3658,1.0028,-11.5000,-2.0000,-1.0000,-0.5000,0.0000,0.0000,1.0000,1.5000,2.0000,3.0000,9.5000,0.1482,0.3698,0.4820

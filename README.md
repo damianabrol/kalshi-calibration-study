@@ -6,67 +6,192 @@ price ranges (e.g., are longshots overpriced)?
 
 All data comes from Kalshi's public market-data API (no login or API key needed).
 
+## Key results
+
+Across 12,732 settled markets in 6,485 events, the average price 24 hours before close falls
+inside the 95% interval of the share that resolved YES in **44 of 46 ten-cent price bins**.
+Both misses are NBA favorites priced 50–69¢, which won 5.6 and 4.5 points less often than
+priced. That was the study's one apparent edge, and it **didn't survive a stress test** (vig,
+fees, multiple testing; [below](#stress-test-nba-favorites-at-5069)).
+
+![Calibration by category](results/comparison.png)
+
+| Group | Analyzed | Avg price | Resolved YES (95% CI) | Gap (pts) | Brier (reference) | Bins with price inside CI |
+|---|---|---:|---:|---:|---:|---:|
+| MLB games | favorite side of 2,529 games | 57.0¢ | 55.9% (54.0–57.8%) | −1.1 | 0.2441 (0.2465) | 4 of 4 |
+| NBA games | favorite side of 1,498 games | 69.4¢ | 66.4% (63.9–68.7%) | −3.0 | 0.2058 (0.2233) | 3 of 5 |
+| NFL games | favorite side of 387 games | 67.2¢ | 65.1% (60.2–69.7%) | −2.1 | 0.2189 (0.2271) | 5 of 5 |
+| CPI | 423 markets in 64 events | 50.7¢ | 50.1% (38.2–62.0%) | −0.6 | 0.0787 (0.2500) | 10 of 10 |
+| NYC daily high temp | 6,748 markets in 1,778 events | 23.9¢ | 22.7% (20.8–24.7%) | −1.2 | 0.1387 (0.1756) | 10 of 10 |
+| RCP approval | 1,019 markets in 211 events | 18.8¢ | 17.7% (13.1–23.4%) | −1.2 | 0.0869 (0.1454) | 10 of 10 |
+| BTC monthly high/low | 128 markets in 18 events | 1.4¢ | 1.6% (0.0–20.1%) | +0.2 | 0.0146 (0.0154) | 2 of 2 |
+
+BTC isn't plotted: all 128 of its markets are priced under 20¢, so its two bins can't show
+calibration. Full tables: [`results/comparison.md`](results/comparison.md).
+
+- **Sports favorites' overall gaps are mostly the overround.** A game's two sides summed to
+  100.74¢ (MLB), 101.78¢ (NBA) and 101.04¢ (NFL) on average. Divided by that sum, each
+  sport's favorite price (56.6¢, 68.2¢, 66.5¢) is inside its interval.
+- **The largest gap is a stale-price effect.** NYC temperature contracts at 80¢ or more
+  resolved YES 7.9 points less often than priced; without prices over 3h stale or outside the
+  bid-ask, the 80–89¢ and 90–99¢ bins flip from −7.6 and −8.2 to +1.8 and +2.0.
+- **Longshots ran slightly rich, but not significantly.** Under 20¢, CPI, NYC temperature and
+  RCP approval resolved YES 2.1, 0.7 and 1.9 points less often than priced; every interval
+  contains the price.
+
+## Stress test: NBA favorites at 50–69¢
+
+The two missed bins were re-tested on the same 815 games with `nba_devig_fee_recheck.py`
+(full write-up: [`results/nba_overround_fee/2026-11-26/SUMMARY.md`](results/nba_overround_fee/2026-11-26/SUMMARY.md)).
+**Verdict: the gap doesn't survive** removing the vig, paying fees and correcting for
+multiple tests.
+
+| Same 815 games (95% CI) | 50–59¢ | 60–69¢ | 50–69¢ pooled |
+|---|---:|---:|---:|
+| Raw gap, pts | −5.6 | −4.5 | −5.0 |
+| De-vigged gap, pts | −4.8 (−9.9 to +0.4) | −3.4 (−8.1 to +1.2) | −4.0 (−7.4 to −0.6) |
+| Fade at the ask, net of taker fee, $ per $100 risked | +5.04 (−5.77 to +15.48) | +3.43 (−8.25 to +16.11) | +4.15 (−3.71 to +12.26) |
+
+- **Overround.** Both teams' last trades 24h before close sum to 101.78¢ on average (median
+  102¢); most of that is the bid-ask spread (asks sum to 102.28¢, midpoints to 100.37¢).
+- **De-vig.** Proportional (favorite ÷ sum of both sides) lowers the favorite's price by about
+  1 point; the power method gives nearly the same gaps (−4.9, −3.7). Neither bin's de-vigged
+  gap excludes zero. Re-binned on the de-vigged price, 50–59¢ lands just past zero (−4.8,
+  −9.56 to −0.04), and just inside with the power method (−9.41 to +0.40).
+- **Fees, taker vs maker.** The fade buys the cheaper of NO on the favorite or YES on the
+  underdog at the ask, with the taker fee 0.07 × P × (1−P). Before fees it makes +$8.45 per
+  $100 pooled (+$0.26 to +$16.92); the spread and fee take 65% of the raw edge. A maker resting
+  at the bid (0.0175 fee) would make +$12.25 (+$3.81 to +$20.97), but only if every order
+  filled with no adverse selection: an upper bound, on a range chosen after looking.
+- **Halves.** By date, the first half shows −0.7 points (−5.7 to +3.9) and the second −7.4
+  (−12.5 to −2.6). Regular season only: −2.0 (−5.7 to +1.7); the 68 preseason games at
+  50–69¢ show −16.0.
+- **Multiple testing.** The pooled bin was formed after seeing the two bins. Across the 41
+  non-NFL bins where the gap was first found, the smallest p-value is 0.032 (NBA 50–59¢);
+  Holm and Bonferroni need below 0.00122, so every adjusted p-value is 1.00, and the pooled
+  test's p = 0.020 becomes 0.83. Adding NFL's five bins can only raise these.
+- **Fee lookup caveat.** Kalshi's fee schedule PDF
+  (<https://kalshi.com/docs/kalshi-fee-schedule.pdf>) returned HTTP 429 (rate limited) on
+  2026-11-26, so the 0.07 taker and 0.0175 maker rates weren't re-read that day. Kalshi's API
+  (`GET /series/KXNBAGAME`) shows `fee_type: quadratic_with_maker_fees`, `fee_multiplier: 1`,
+  and the [fee rounding docs](https://docs.kalshi.com/getting_started/fee_rounding) describe
+  sub-cent rounding, which the script models. At any fee rate from 0.0175 up, no interval
+  excludes zero, so the verdict doesn't depend on the exact rate.
+
+A first pass at this check (`nba_overround_fee.py`, outputs in `results/nba_overround_fee/`,
+2026-11-10) reached the same conclusion. The 2026-11-26 re-implementation matches it and
+corrects two small errors in it, listed in its SUMMARY; neither changes the verdict.
+
 ## Read the memo
 
-- **[1-page memo (PDF)](memo_1page.pdf)**: the bottom line, one chart, the category table
+- **[1-page memo (PDF)](memo_1page.pdf)**: the bottom line, one chart, the category table and
+  the stress test
 - **[3-page memo (PDF)](memo_3page.pdf)**: the same findings, plus data selection, full method,
-  longshots vs. heavy favorites, the sports overround, robustness checks and limitations
+  robustness checks, longshots vs. heavy favorites, the full stress test and limitations
 
 Markdown sources: [`memo_1page.md`](memo_1page.md), [`memo_3page.md`](memo_3page.md). Every number
 in them comes from the generated files in [`results/`](results/) (checked by `check_memo.py`).
 
-**Bottom line:** across 12,732 settled markets in 6,485 events (sports, economics, weather,
-politics, crypto), the average price 24 hours before close falls inside the 95% interval of the
-share that resolved YES in 44 of 46 ten-cent price bins. Full table:
-[`results/comparison.md`](results/comparison.md).
+## Data
 
-![Calibration by category](results/comparison.png)
+Settled markets from Kalshi's public API (archived and live endpoints) with hourly candlesticks
+(last trade, best YES bid and ask, volume), pulled through October 2026. One series per category,
+chosen by screening market metadata ([`results/series_screening.md`](results/series_screening.md)),
+plus two more sports:
 
-## Status
+| Group | Series | Event structure | Analyzed | Markets closing |
+|---|---|---|---|---|
+| MLB games | `KXMLBGAME` | two teams, one wins | 2,529 games (favorite side) | Apr 2025 – Oct 2026 |
+| NBA games | `KXNBAGAME` | two teams, one wins | 1,498 games (favorite side) | Apr 2025 – Oct 2026 |
+| NFL games | `KXNFLGAME` | two teams, one wins | 387 games (favorite side) | Sep 2025 – Oct 2026 |
+| CPI | `KXCPI` | "CPI above X" thresholds | 423 markets, 64 events | Jul 2021 – Oct 2026 |
+| NYC daily high temp | `KXHIGHNY` | ~6 ranges, one wins | 6,748 markets, 1,778 events | Aug 2021 – Oct 2026 |
+| RCP approval | `KXAPRPOTUS` | ~9 ranges, one wins | 1,019 markets, 211 events | Oct 2021 – Oct 2026 |
+| BTC monthly high/low | `KXBTCMAXMON`, `KXBTCMINMON` | "BTC reaches / falls to X" | 128 markets, 18 events | Jan – Oct 2026 |
 
-- [x] Step 1: Project setup + API exploration (`explore_api.py`, sample responses in `samples/`)
-- [x] Step 2: Data pull for one series (MLB games, `KXMLBGAME`), plus a data-quality check of
-      how often the 24h-before-close price comes from a thin or stale trade
-      (report: `results/KXMLBGAME_data_quality.md`)
-- [x] Step 3: Calibration analysis + chart for MLB
-      (`results/KXMLBGAME_calibration.md`, `.csv`, `.png`)
-- [x] Step 4: Expand to 4–6 series across categories
-      (`results/comparison.md`, `.csv`, `.png`; per-series `results/<series>_calibration.md`)
-- [x] Step 5: Memos for a Kalshi reader: `memo_1page.md` / `.pdf` and `memo_3page.md` / `.pdf`
-      (every number checked against `results/` by `check_memo.py`)
-- [x] Follow-up: NFL games (`KXNFLGAME`) run through the same pipeline and added to the comparison
-      and both memos, with preseason games excluded (`results/KXNFLGAME_calibration.md`,
-      `results/KXNFLGAME_data_quality.md`)
+**In this repo:** `data/<series>_snapshots.csv` (one row per market with its T−24h price,
+quotes and staleness; 5 MB for all series) and `data/KXNBAGAME_candles.csv` (12 MB; the stress
+test reads quote times from it). Those are enough to rebuild every chart and table. **Not in
+this repo:** the raw API cache (`data/raw/`, about 750 MB) and the other flattened CSVs
+(`<series>_markets.csv`, `<series>_candles.csv`, about 88 MB), which `pull_data.py` and
+`build_dataset.py` re-create.
 
-## How to run
+## Method
 
-Built with Python 3.11; the PDF export also needs Google Chrome. The first full download makes
-about 26,000 API requests at Kalshi's rate limit, roughly two hours; re-runs read from the local
-cache in `data/raw/` instead of calling the API.
+- **Price:** the last trade at or before 24 hours before close, from hourly candles (no later
+  trade can leak in). Markets with no trade by then, or under 1,000 contracts of lifetime
+  volume, are dropped. Only binary markets that settled YES or NO.
+- **Which markets count:** in two-team sports the two markets are mirror bets, so each game is
+  counted once, from the favorite's side (the higher T−24h price). Every other series uses
+  every market.
+- **Bins and intervals:** 10¢ price bins; each compares the average price with the share that
+  resolved YES. **MLB, NBA and NFL use 95% Wilson score intervals** (one market per game, so
+  every game is its own event). **CPI, NYC temperature, RCP approval and BTC use an event
+  bootstrap** (whole events resampled 2,000 times, because markets within an event are linked),
+  floored at a Wilson interval that counts each event once.
+- **Brier score** next to a no-information reference (always predicting the group's YES rate).
+- **Robustness:** every series re-run without prices over 3h stale or outside the bid-ask.
+
+Every choice and the reason for it: [Methodology details](#methodology-details).
+
+## Limitations
+
+- **One horizon (24h).** MLB markets closing in 2025 opened a median of 14h before close, so
+  4,254 MLB markets (45.5%) had no 24h price and the MLB sample is mostly the 2026 season.
+- **Last-trade prices** include the bid-ask spread and exclude fees; only the NBA stress test
+  prices in the ask and the fee.
+- **Choosing the favorite** by the higher of two slightly noisy prices tilts its price up a
+  little, which can make favorites look marginally overpriced.
+- **One series per category** (three in sports, two in crypto); results may not hold for other
+  series. Crypto is thin: Kalshi's BTC markets mostly live about an hour, so only the monthly
+  high/low series (128 markets, all under 20¢) qualify.
+- **NFL is small** (387 games), and its preseason games are excluded while NBA's are included.
+- **Many bins.** With 46 bins at 95% confidence, about two misses are expected by chance; there
+  were two.
+- **Fee coefficients** were not re-read from Kalshi's PDF on 2026-11-26 (see the stress test);
+  quotes are top of book from hourly candles, so size at the quote is unknown.
+
+## How to reproduce
+
+Built with Python 3.11.2. Versions are pinned in [`requirements.txt`](requirements.txt); the PDF
+export also needs Google Chrome.
 
 ```bash
-python3 -m venv .venv
+python3.11 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python explore_api.py              # step 1: sample responses into samples/
-.venv/bin/python pull_data.py KXMLBGAME      # step 2: download (cached) -> data/
-.venv/bin/python build_dataset.py KXMLBGAME  # step 2: T-24h price per market, favorite side marked
-.venv/bin/python data_quality.py KXMLBGAME   # step 2: thin/stale/volume report -> results/
-.venv/bin/python calibration.py KXMLBGAME    # step 3: calibration table, Brier, chart -> results/
+```
 
-# step 4: same pipeline for every series, then the cross-category comparison
+**From the committed snapshots (no API calls, under a minute):**
+
+```bash
+.venv/bin/python compare.py                  # results/comparison.md, .csv, .png, comparison_strip.png
 for s in KXMLBGAME KXNBAGAME KXNFLGAME KXCPI KXHIGHNY KXAPRPOTUS KXBTCMAXMON KXBTCMINMON; do
-  .venv/bin/python pull_data.py $s && .venv/bin/python build_dataset.py $s && .venv/bin/python data_quality.py $s
+  .venv/bin/python calibration.py $s         # results/<series>_calibration.md, .csv, .png
 done
-.venv/bin/python compare.py                  # -> results/comparison.md, .csv, .png
-.venv/bin/python screen_series.py            # how the series were chosen -> results/series_screening.md
-
-# step 5: memos (PDF export needs Google Chrome installed)
+.venv/bin/python nba_devig_fee_recheck.py --out results/nba_overround_fee/rerun   # stress test
 .venv/bin/python check_memo.py               # every number in the memos must appear in results/
 .venv/bin/python export_pdf.py               # memo_1page.pdf, memo_3page.pdf (fails if length is off)
 ```
 
-`pull_data.py` caches every API response under `data/raw/<series>/`, so re-runs make no API
-calls. Delete that folder to re-download (e.g., to pick up newly settled markets).
+The stress test refuses to write into a non-empty folder, so give it a new `--out`; with the
+fixed seed its output matches `results/nba_overround_fee/2026-11-26/` file for file.
+
+**From scratch (re-download everything):** the first full download makes about 26,000 API
+requests at Kalshi's rate limit, roughly two hours; re-runs read from the local cache in
+`data/raw/` instead of calling the API.
+
+```bash
+.venv/bin/python explore_api.py              # step 1: sample responses into samples/
+for s in KXMLBGAME KXNBAGAME KXNFLGAME KXCPI KXHIGHNY KXAPRPOTUS KXBTCMAXMON KXBTCMINMON; do
+  .venv/bin/python pull_data.py $s           # download (cached) -> data/raw/, data/<series>_markets.csv, _candles.csv
+  .venv/bin/python build_dataset.py $s       # T-24h price per market, favorite side marked -> data/<series>_snapshots.csv
+  .venv/bin/python data_quality.py $s        # thin/stale/volume report -> results/
+done
+.venv/bin/python screen_series.py            # how the series were chosen -> results/series_screening.md
+# then the commands above
+```
+
+Newly settled markets will change the numbers; delete `data/raw/<series>/` to pick them up.
 
 ## Project layout
 
@@ -82,13 +207,27 @@ calls. Delete that folder to re-download (e.g., to pick up newly settled markets
 | `compare.py` | Step 4: every category side by side: summary table, longshots vs. heavy favorites, overround, small-multiples charts |
 | `screen_series.py` | Step 4: screens candidate series on market metadata (how the lineup was chosen) |
 | `memo_1page.md`, `memo_3page.md` | Step 5: the memos (Markdown source; PDFs alongside) |
-| `check_memo.py` | Step 5: fails if a memo contains a number that isn't in the generated `results/` files |
+| `check_memo.py` | Step 5: fails if a memo contains a number that isn't in the generated results |
 | `export_pdf.py` | Step 5: Markdown → HTML → PDF via headless Chrome; checks each memo's page count |
-| `data/` | `<series>_markets.csv`, `<series>_candles.csv` (raw), `<series>_snapshots.csv` (one row per market) |
-| `data/raw/` | Cached API responses (JSON), git-ignored |
+| `nba_devig_fee_recheck.py` | Stress test of the NBA 50–69¢ gap: overround, de-vig, fees, halves, multiple testing → `results/nba_overround_fee/2026-11-26/` |
+| `nba_overround_fee.py` | First pass at the same check (2026-11-10) → `results/nba_overround_fee/`; kept because the re-check compares against it |
+| `data/` | `<series>_snapshots.csv` and `KXNBAGAME_candles.csv` committed; other CSVs and `data/raw/` re-created by the pipeline |
 | `results/` | Reports and charts |
 
-## Methodology
+## Project history
+
+- Step 1: project setup + API exploration (`explore_api.py`, sample responses in `samples/`)
+- Step 2: data pull for MLB games (`KXMLBGAME`), plus a data-quality check of how often the
+  T−24h price comes from a thin or stale trade (`results/KXMLBGAME_data_quality.md`)
+- Step 3: calibration analysis + chart for MLB (`results/KXMLBGAME_calibration.md`, `.csv`, `.png`)
+- Step 4: expanded to the other series (`results/comparison.md`, `.csv`, `.png`; per-series
+  `results/<series>_calibration.md`)
+- Step 5: memos for a Kalshi reader (`memo_1page`, `memo_3page`), every number checked by `check_memo.py`
+- Follow-up: NFL games (`KXNFLGAME`) added, with preseason games excluded
+- Follow-up (Nov 2026): stress test of the NBA 50–69¢ gap; memos retitled and revised around it,
+  BTC dropped from the charts (it stays in every table)
+
+## Methodology details
 
 **Snapshot time.** We don't use the final price, because it converges to $0 or $1 at
 settlement. We use the price **24 hours before the event closes**, where "event close" is the
@@ -138,7 +277,8 @@ scheduled in July or August (the date is in the event ticker: `KXNFLGAME-25AUG07
 Aug 7, 2025) with the drop reason "preseason" (186 markets).
 *Inconsistency to know about:* the NBA sample still includes its early-October preseason games,
 because they weren't separated out when NBA was added. Dropping them would change the published
-NBA numbers, so it's listed as a next step instead.
+NBA numbers, so it's listed as a next step instead. The NBA stress test reports the 50–69¢ gap
+with and without them (92 preseason games in the NBA sample).
 *Caveat:* picking the higher of two prices that each carry a little noise (e.g., a slightly stale
 last trade) tilts the favorite's price slightly upward, which can make favorites look a bit
 overpriced. With tight spreads this effect should be small, but it isn't zero, so a small
@@ -205,7 +345,8 @@ two sides' prices add up to slightly more than $1 on average (MLB 100.74¢, NBA 
 101.04¢). Part of
 any gap between a favorite's price and its win rate is that extra, not a mispricing of the
 outcome. `compare.py` reports the favorite's price divided by the sum of both sides ("net of
-overround") next to the raw price.
+overround") next to the raw price. For NBA, the stress test goes further: it de-vigs game by
+game (proportional and power methods) and prices the fade at the real ask, net of fees.
 
 **Horizon stays at 24h for every series**, so categories are compared at the same distance from
 close. For MLB this means the sample is effectively the 2026 season plus the 2025 postseason

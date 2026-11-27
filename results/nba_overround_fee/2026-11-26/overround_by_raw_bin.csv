@@ -1,0 +1,6 @@
+raw_bin,games,mean_overround_cents,median_overround_cents,mean_ask_overround_cents,mean_mid_overround_cents,mean_fav_spread_cents
+50,362,1.5331,2.0000,2.1354,0.3301,1.8094
+60,453,1.8234,2.0000,2.3091,0.3565,1.9404
+70,341,2.0264,2.0000,2.3167,0.3431,2.0147
+80,260,1.8538,2.0000,2.3308,0.4692,1.8692
+90,82,1.3780,1.0000,2.3780,0.3415,2.0122

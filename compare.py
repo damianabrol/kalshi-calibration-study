@@ -5,7 +5,8 @@ Reads   data/<series>_snapshots.csv for every series in GROUPS
         (run pull_data.py and build_dataset.py for each series first)
 Writes  results/comparison.md   summary per group, longshots vs. favorites, notes
         results/comparison.csv  every bin of every group (the chart's table view)
-        results/comparison.png  small multiples: one calibration panel per group
+        results/comparison.png  small multiples: one calibration panel per group (except NOT_PLOTTED)
+        results/comparison_strip.png  the same panels in one row, for the one-page memo
 """
 
 from math import ceil
@@ -31,6 +32,10 @@ GROUPS = [
     ("RCP approval", "Politics", ["KXAPRPOTUS"]),
     ("BTC monthly high/low", "Crypto", ["KXBTCMAXMON", "KXBTCMINMON"]),
 ]
+# Groups kept in every table but left out of the charts. BTC's 128 markets are all priced under 20¢,
+# so its panel showed two points in one corner (the 10-19¢ interval spans 0-80%) and said nothing
+# about calibration. The tables still report it, and the chart notes that it isn't plotted.
+NOT_PLOTTED = {"BTC monthly high/low"}
 LONGSHOT_MAX = 0.20   # priced below 20¢
 FAVORITE_MIN = 0.80   # priced at 80¢ or more
 
@@ -63,13 +68,19 @@ def overround_row(name, tickers, games):
 
 def plot_small_multiples(results, path, strip=False):
     """One calibration panel per group: a two-row grid, or (strip=True) a single row sized for a
-    one-page memo, where the memo's table carries the sample sizes and Brier scores."""
+    one-page memo, where the memo's table carries the sample sizes and Brier scores.
+    Groups in NOT_PLOTTED are skipped; the grid version says so under its title."""
     plt.rcParams["font.family"] = "sans-serif"
     plt.rcParams["font.sans-serif"] = ["Helvetica Neue", "Helvetica", "Arial", "DejaVu Sans"]
+    skipped = [(name, games) for name, _, games, _ in results if name in NOT_PLOTTED]
+    results = [r for r in results if r[0] not in NOT_PLOTTED]
     n = len(results)
-    nrows, ncols, figsize = (1, n, (11, 2.1)) if strip else (2, ceil(n / 2), (14.5, 8.2))
+    # Grid width scales with the number of columns (3.62in each) so square panels keep their size.
+    nrows, ncols = (1, n) if strip else (2, ceil(n / 2))
+    figsize = (11, 2.1) if strip else (3.62 * ncols, 8.2)
     fig, axes = plt.subplots(nrows, ncols, figsize=figsize, facecolor=SURFACE, squeeze=False,
-                             gridspec_kw={"hspace": 0.42, "wspace": 0.25 if strip else 0.18})
+                             gridspec_kw={"hspace": 0.42, "wspace": 0.25 if strip else 0.18,
+                                          **({} if strip else {"top": 0.85})})  # grid: room for 3 header lines
     for ax in axes.flat[n:]:  # an odd number of groups leaves an empty slot in the grid
         ax.set_visible(False)
     for ax, (name, category, games, table) in zip(axes.flat, results):
@@ -103,10 +114,16 @@ def plot_small_multiples(results, path, strip=False):
         ax.set_ylabel("Resolved YES (%)", color=INK_SECONDARY, fontsize=label_size)
 
     if not strip:  # the memo puts its own caption under the strip
-        fig.text(0.06, 0.965, "Kalshi calibration by category, 24h before close", color=INK,
+        fig.text(0.06, 0.975, "Kalshi calibration by category, 24h before close", color=INK,
                  fontsize=14, fontweight="semibold")
-        fig.text(0.06, 0.937, "Each point is a 10¢ price bin; bars are 95% intervals; gray line = perfect "
+        fig.text(0.06, 0.948, "Each point is a 10¢ price bin; bars are 95% intervals; gray line = perfect "
                  "calibration. Sports panels show each game's favorite side.", color=INK_SECONDARY, fontsize=9)
+        if skipped:
+            fig.text(0.06, 0.925, "Not plotted (too few bins to show calibration; see the table): " + "; ".join(
+                f"{name}, {describe(games)}, all priced under {LONGSHOT_MAX * 100:.0f}¢"
+                if games["price"].max() < LONGSHOT_MAX else f"{name}, {describe(games)}"
+                for name, games in skipped) + ".",
+                color=INK_SECONDARY, fontsize=9)
     fig.savefig(path, dpi=200, facecolor=SURFACE, bbox_inches="tight")
     plt.close(fig)
 

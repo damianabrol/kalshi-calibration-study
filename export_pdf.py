@@ -9,6 +9,7 @@ Markdown -> HTML (python-markdown) -> styled with CSS below -> printed to PDF by
 import subprocess
 import sys
 import tempfile
+from html import escape
 from pathlib import Path
 
 import markdown
@@ -16,13 +17,13 @@ from pypdf import PdfReader
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 MEMOS = {  # file: (base font size, target page count)
-    "memo_1page.md": ("9.2pt", 1),
-    "memo_3page.md": ("9.6pt", 3),
+    "memo_1page.md": ("9.0pt", 1),
+    "memo_3page.md": ("9.0pt", 3),
 }
 
 # Colors are the same ink/hairline tokens as the charts
 CSS = """
-@page { size: Letter; margin: 0.5in 0.6in; }
+@page { size: Letter; margin: 0.45in 0.6in; }
 body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: FONT_SIZE;
        line-height: 1.36; color: #0b0b0b; background: #ffffff; }
 h1 { font-size: 15pt; font-weight: 600; margin: 0 0 2pt; }
@@ -46,7 +47,8 @@ td:last-child { white-space: nowrap; }
 def export(md_name, font_size, target_pages):
     md_path = Path(md_name).resolve()
     body = markdown.markdown(md_path.read_text(), extensions=["tables", "attr_list", "md_in_html"])
-    html = (f"<!doctype html><html><head><meta charset='utf-8'>"
+    title = escape(md_path.read_text().splitlines()[0].lstrip("# ").strip())  # becomes the PDF's title
+    html = (f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title>"
             f"<style>{CSS.replace('FONT_SIZE', font_size)}</style></head><body>{body}</body></html>")
     pdf_path = md_path.with_suffix(".pdf")
 
